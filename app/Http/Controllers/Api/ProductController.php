@@ -145,6 +145,8 @@ class ProductController extends Controller
             'specifications' => 'nullable|array',
             'images' => 'nullable|array',
             'colors' => 'nullable|array',
+            'tva' => 'nullable|numeric|min:0',
+            'free_delivery' => 'boolean',
         ]);
 
         if ($validator->fails()) {
@@ -164,6 +166,8 @@ class ProductController extends Controller
             'sku' => $request->sku,
             'features' => $request->features,
             'specifications' => $request->specifications,
+            'tva' => $request->tva ?? 0,
+            'free_delivery' => $request->free_delivery ?? false,
         ]);
 
         if ($request->has('images')) {
@@ -215,13 +219,15 @@ class ProductController extends Controller
             'is_active' => 'boolean',
             'features' => 'nullable|array',
             'specifications' => 'nullable|array',
+            'tva' => 'nullable|numeric|min:0',
+            'free_delivery' => 'boolean',
         ]);
 
         if ($validator->fails()) {
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        $updateData = $request->only(['category_id', 'name', 'description', 'price', 'old_price', 'stock', 'is_new', 'is_promo', 'is_active', 'features', 'specifications']);
+        $updateData = $request->only(['category_id', 'name', 'description', 'price', 'old_price', 'stock', 'is_new', 'is_promo', 'is_active', 'features', 'specifications', 'tva', 'free_delivery']);
         if (isset($updateData['name'])) $updateData['slug'] = Str::slug($updateData['name']);
 
         $product->update($updateData);
@@ -274,5 +280,44 @@ class ProductController extends Controller
         $product->update(['stock' => $newStock]);
 
         return response()->json(['message' => 'Stock mis à jour', 'product' => new ProductResource($product)]);
+    }
+
+    #[OA\Post(
+        path: "/api/upload",
+        summary: "Upload an image",
+        tags: ["Products"],
+        security: [["sanctum" => []]],
+        requestBody: new OA\RequestBody(
+            required: true,
+            content: new OA\MediaType(
+                mediaType: "multipart/form-data",
+                schema: new OA\Schema(
+                    required: ["image"],
+                    properties: [new OA\Property(property: "image", type: "string", format: "binary")]
+                )
+            )
+        ),
+        responses: [
+            new OA\Response(response: 200, description: "Image uploaded successfully"),
+            new OA\Response(response: 400, description: "Invalid image"),
+        ]
+    )]
+    public function uploadImage(Request $request)
+    {
+        if (!$request->user() || !$request->user()->is_admin) {
+            return response()->json(['message' => 'Non autorisé'], 403);
+        }
+
+        $request->validate([
+            'image' => 'required|image|mimes:jpeg,png,jpg,gif,webp|max:5120',
+        ]);
+
+        if ($request->file('image')) {
+            $path = $request->file('image')->store('products', 'public');
+            $url = asset('storage/' . $path);
+            return response()->json(['url' => $url], 200);
+        }
+
+        return response()->json(['message' => 'Aucune image trouvée'], 400);
     }
 }

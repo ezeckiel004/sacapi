@@ -25,6 +25,8 @@ class Product extends Model
         'sku',
         'features',
         'specifications',
+        'tva',
+        'free_delivery',
     ];
 
     protected function casts(): array
@@ -38,6 +40,8 @@ class Product extends Model
             'is_active' => 'boolean',
             'features' => 'array',
             'specifications' => 'array',
+            'tva' => 'decimal:2',
+            'free_delivery' => 'boolean',
         ];
     }
 

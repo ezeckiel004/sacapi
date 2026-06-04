@@ -164,15 +164,20 @@ class AuthController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        $token = Str::random(64);
+        $otp = str_pad(random_int(0, 9999), 4, '0', STR_PAD_LEFT);
         DB::table('password_reset_tokens')->updateOrInsert(
             ['email' => $request->email],
-            ['token' => $token, 'created_at' => now()]
+            ['token' => $otp, 'created_at' => now()]
         );
 
+        try {
+            \Illuminate\Support\Facades\Mail::to($request->email)->send(new \App\Mail\ResetPasswordOTP($otp));
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error("OTP Mail error: " . $e->getMessage());
+        }
+
         return response()->json([
-            'message' => 'Instructions de réinitialisation envoyées à ' . $request->email,
-            'reset_token' => $token,
+            'message' => 'Code OTP envoyé à ' . $request->email,
         ]);
     }
 
@@ -183,10 +188,10 @@ class AuthController extends Controller
         requestBody: new OA\RequestBody(
             required: true,
             content: new OA\JsonContent(
-                required: ["email", "token", "password"],
+                required: ["email", "otp", "password"],
                 properties: [
                     new OA\Property(property: "email", type: "string", format: "email"),
-                    new OA\Property(property: "token", type: "string"),
+                    new OA\Property(property: "otp", type: "string"),
                     new OA\Property(property: "password", type: "string", format: "password"),
                 ]
             )
@@ -200,7 +205,7 @@ class AuthController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'email' => 'required|email|exists:users',
-            'token' => 'required|string',
+            'otp' => 'required|string',
             'password' => 'required|string|min:6',
         ]);
 
@@ -210,11 +215,11 @@ class AuthController extends Controller
 
         $record = DB::table('password_reset_tokens')
             ->where('email', $request->email)
-            ->where('token', $request->token)
+            ->where('token', $request->otp)
             ->first();
 
         if (!$record) {
-            return response()->json(['message' => 'Token invalide ou expiré'], 400);
+            return response()->json(['message' => 'Code OTP invalide ou expiré'], 400);
         }
 
         User::where('email', $request->email)->update([
@@ -250,6 +255,7 @@ class AuthController extends Controller
 
         $validator = Validator::make($request->all(), [
             'name' => 'sometimes|string|max:255',
+            'email' => 'sometimes|email|unique:users,email,' . $user->id,
             'phone' => 'nullable|string|max:20',
             'address' => 'nullable|string|max:255',
             'city' => 'nullable|string|max:255',
@@ -260,7 +266,7 @@ class AuthController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        $user->update($request->only(['name', 'phone', 'address', 'city', 'postal_code']));
+        $user->update($request->only(['name', 'email', 'phone', 'address', 'city', 'postal_code']));
 
         return response()->json([
             'message' => 'Profil mis à jour',

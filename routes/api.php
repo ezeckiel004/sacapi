@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\ThemeController;
 use App\Http\Controllers\Api\CouponController;
+use App\Http\Controllers\Api\ContactController;
 
 /**
  * @OA\Info(
@@ -47,9 +48,13 @@ Route::get('/products', [ProductController::class, 'index']);
 Route::get('/products/{id}', [ProductController::class, 'show']);
 Route::get('/categories', [CategoryController::class, 'index']);
 Route::get('/categories/{id}', [CategoryController::class, 'show']);
+// Themes
 Route::get('/themes', [ThemeController::class, 'index']);
 Route::get('/themes/active', [ThemeController::class, 'active']);
 Route::post('/coupons/validate', [CouponController::class, 'validate']);
+
+// Contacts (public write)
+Route::post('/contacts', [ContactController::class, 'store']);
 
 // Product reviews (public read, authenticated write)
 Route::get('/products/{productId}/reviews', [ReviewController::class, 'index']);
@@ -93,6 +98,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/products/{id}', [ProductController::class, 'update']);
         Route::delete('/products/{id}', [ProductController::class, 'destroy']);
         Route::post('/products/{id}/stock', [ProductController::class, 'updateStock']);
+        Route::post('/upload', [ProductController::class, 'uploadImage']);
 
         // Categories CRUD
         Route::post('/categories', [CategoryController::class, 'store']);
@@ -112,6 +118,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/dashboard/revenue', [DashboardController::class, 'revenue']);
         Route::get('/dashboard/low-stock', [DashboardController::class, 'lowStock']);
         Route::get('/dashboard/recent-activity', [DashboardController::class, 'recentActivity']);
+
+        // Contacts management
+        Route::get('/contacts', [ContactController::class, 'index']);
+        Route::post('/contacts/{id}/reply', [ContactController::class, 'reply']);
 
         // Themes management
         Route::put('/themes/{id}', [ThemeController::class, 'update']);

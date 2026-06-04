@@ -12,6 +12,8 @@ use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Mail;
+use App\Mail\OrderPlaced;
 use OpenApi\Attributes as OA;
 
 #[OA\Tag(name: "Orders", description: "Order management endpoints")]
@@ -53,7 +55,23 @@ class OrderController extends Controller
 
         if ($validator->fails()) return response()->json(['errors' => $validator->errors()], 422);
 
-        $cartItems = Cart::with(['product', 'color'])->where('user_id', $request->user()->id)->get();
+        $cartItems = collect();
+        if ($request->has('items') && is_array($request->items) && count($request->items) > 0) {
+            foreach ($request->items as $reqItem) {
+                $product = Product::with('images')->find($reqItem['product_id'] ?? $reqItem['productId'] ?? null);
+                if (!$product) continue;
+                $cartItems->push((object)[
+                    'product_id' => $product->id,
+                    'product' => $product,
+                    'quantity' => $reqItem['quantity'] ?? 1,
+                    'product_color_id' => null,
+                    'color' => (object)['hex_code' => $reqItem['color'] ?? null]
+                ]);
+            }
+        } else {
+            $cartItems = Cart::with(['product.images', 'color'])->where('user_id', $request->user()->id)->get();
+        }
+
         if ($cartItems->isEmpty()) return response()->json(['message' => 'Le panier est vide'], 400);
 
         foreach ($cartItems as $item) {
@@ -106,9 +124,9 @@ class OrderController extends Controller
                 OrderItem::create([
                     'order_id' => $order->id,
                     'product_id' => $item->product_id,
-                    'product_color_id' => $item->product_color_id,
+                    'product_color_id' => $item->product_color_id ?? null,
                     'product_name' => $item->product->name,
-                    'product_color_hex' => $item->color?->hex_code,
+                    'product_color_hex' => $item->color?->hex_code ?? null,
                     'product_image' => $item->product->images->first()?->url,
                     'price' => $item->product->price,
                     'quantity' => $item->quantity,
@@ -119,6 +137,12 @@ class OrderController extends Controller
             if ($couponCode) Coupon::where('code', $couponCode)->increment('uses_count');
             Cart::where('user_id', $request->user()->id)->delete();
             $order->load('items');
+
+            try {
+                Mail::to($order->customer_email)->send(new OrderPlaced($order));
+            } catch (\Exception $e) {
+                \Illuminate\Support\Facades\Log::error("Erreur lors de l'envoi de l'e-mail de confirmation pour la commande {$order->id}: " . $e->getMessage());
+            }
 
             return response()->json(['message' => 'Commande enregistrée avec succès', 'order' => new OrderResource($order)], 201);
         });
