@@ -114,6 +114,18 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/reviews/{id}', [ReviewController::class, 'update']);
         Route::delete('/reviews/{id}', [ReviewController::class, 'destroy']);
 
+        // Admins management
+        Route::get('/admins', function () {
+            return response()->json(\App\Models\User::where('is_admin', true)->get());
+        });
+        Route::delete('/admins/{id}', function ($id) {
+            $user = \App\Models\User::findOrFail($id);
+            if ($user->email !== 'zinadelice24@gmail.com') {
+                $user->delete();
+            }
+            return response()->json(['message' => 'Admin révoqué']);
+        });
+
         // Dashboard
         Route::get('/dashboard/stats', [DashboardController::class, 'stats']);
         Route::get('/dashboard/revenue', [DashboardController::class, 'revenue']);
