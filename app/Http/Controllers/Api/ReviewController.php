@@ -27,7 +27,7 @@ class ReviewController extends Controller
             'user_name' => 'required|string|max:255',
             'user_email' => 'required|email|max:255',
             'rating' => 'required|integer|min:1|max:5',
-            'comment' => 'required|string|min:10',
+            'comment' => 'required|string|min:2',
         ]);
 
         if ($validator->fails()) return response()->json(['errors' => $validator->errors()], 422);
@@ -63,7 +63,7 @@ class ReviewController extends Controller
         $review = Review::findOrFail($id);
         $validator = Validator::make($request->all(), [
             'rating' => 'sometimes|integer|min:1|max:5',
-            'comment' => 'sometimes|string|min:10',
+            'comment' => 'sometimes|string|min:2',
             'is_approved' => 'boolean',
         ]);
 
