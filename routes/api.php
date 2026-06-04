@@ -56,8 +56,9 @@ Route::post('/coupons/validate', [CouponController::class, 'validate']);
 // Contacts (public write)
 Route::post('/contacts', [ContactController::class, 'store']);
 
-// Product reviews (public read, authenticated write)
+// Product reviews
 Route::get('/products/{productId}/reviews', [ReviewController::class, 'index']);
+Route::post('/products/{productId}/reviews', [ReviewController::class, 'store']);
 
 // Cart (supports authenticated & guest via session_id)
 Route::post('/cart', [CartController::class, 'store']);
@@ -85,7 +86,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/orders', [OrderController::class, 'store']);
 
     // Reviews
-    Route::post('/products/{productId}/reviews', [ReviewController::class, 'store']);
 
     // Themes
     Route::post('/themes/{id}/activate', [ThemeController::class, 'activate']);
@@ -110,6 +110,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/orders/{id}', [OrderController::class, 'destroy']);
 
         // Reviews moderation
+        Route::get('/reviews', [ReviewController::class, 'adminIndex']);
         Route::put('/reviews/{id}', [ReviewController::class, 'update']);
         Route::delete('/reviews/{id}', [ReviewController::class, 'destroy']);
 

@@ -47,6 +47,14 @@ class ReviewController extends Controller
         return response()->json(['message' => 'Avis publié avec succès', 'review' => new ReviewResource($review)], 201);
     }
 
+    #[OA\Get(path: "/api/reviews", summary: "Get all reviews (Admin)", tags: ["Reviews"], security: [["sanctum" => []]])]
+    public function adminIndex(Request $request)
+    {
+        if (!$request->user() || !$request->user()->is_admin) return response()->json(['message' => 'Non autorisé'], 403);
+        $reviews = Review::orderBy('created_at', 'desc')->get();
+        return response()->json(['reviews' => ReviewResource::collection($reviews)]);
+    }
+
     #[OA\Put(path: "/api/reviews/{id}", summary: "Update review (Admin)", tags: ["Reviews"], security: [["sanctum" => []]], parameters: [new OA\Parameter(name: "id", in: "path", required: true, schema: new OA\Schema(type: "integer"))], responses: [new OA\Response(response: 200, description: "Review updated"), new OA\Response(response: 403, description: "Unauthorized")])]
     public function update(Request $request, $id)
     {
